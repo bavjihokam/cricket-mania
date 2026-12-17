@@ -7,7 +7,7 @@ import AdminResultsClient from "@/components/admin/AdminResultsClient";
 export const dynamic = "force-dynamic";
 
 export default async function AdminResultsPage() {
-  await requireAdmin(PERMISSIONS.RESULTS_FINALIZE);
+  const admin = await requireAdmin(PERMISSIONS.RESULTS_FINALIZE);
   const db = await getDb();
 
   const [matches, ppAgg, cAgg, eAgg] = await Promise.all([
@@ -28,5 +28,5 @@ export default async function AdminResultsPage() {
     entriesCount: eMap.get(m._id.toString()) || 0,
   }));
 
-  return <AdminResultsClient matches={serializeDoc(enriched)} />;
+  return <AdminResultsClient matches={serializeDoc(enriched)} adminRole={admin.role} />;
 }

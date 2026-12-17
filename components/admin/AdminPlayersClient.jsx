@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { adminSavePlayerAction } from "@/app/actions/admin";
+import { adminDeletePlayerAction, adminBulkAdjustPlayerCreditsAction } from "@/app/actions/admin-deep";
 import { useUIStore } from "@/stores/useUIStore";
 import PlayerAvatar from "@/components/common/PlayerAvatar";
-import { Plus, Loader2, Search, Upload, Edit3, X } from "lucide-react";
+import { Plus, Loader2, Search, Upload, Edit3, X, Trash2 } from "lucide-react";
 
 export default function AdminPlayersClient({ players, teams }) {
   const router = useRouter();
@@ -89,6 +90,35 @@ export default function AdminPlayersClient({ players, teams }) {
         setEditModal(null);
         router.refresh();
       }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDeletePlayer(player) {
+    const reason = window.prompt(`Audit reason to delete player "${player.name}":`);
+    if (!reason || reason.trim().length < 4) return;
+    setBusy(true);
+    try {
+      const res = await adminDeletePlayerAction({ playerId: player._id, reason });
+      addToast(res.ok ? res.message : res.error, res.ok ? "success" : "error");
+      if (res.ok) {
+        setEditModal(null);
+        router.refresh();
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function bulkCredits(delta) {
+    const reason = window.prompt(`Audit reason to adjust credits by ${delta > 0 ? "+" : ""}${delta} for ${teamFilter === "ALL" ? "ALL teams" : "selected team"}:`);
+    if (!reason || reason.trim().length < 4) return;
+    setBusy(true);
+    try {
+      const res = await adminBulkAdjustPlayerCreditsAction({ teamId: teamFilter, delta, reason });
+      addToast(res.ok ? res.message : res.error, res.ok ? "success" : "error");
+      if (res.ok) router.refresh();
     } finally {
       setBusy(false);
     }
@@ -228,6 +258,14 @@ export default function AdminPlayersClient({ players, teams }) {
             <option key={t._id} value={t._id}>{t.name}</option>
           ))}
         </select>
+        <div className="flex items-center gap-1.5">
+          <button type="button" disabled={busy} onClick={() => bulkCredits(-0.5)} className="cm-btn-outline py-2 px-2.5 text-xs">
+            Bulk -0.5 Cr
+          </button>
+          <button type="button" disabled={busy} onClick={() => bulkCredits(0.5)} className="cm-btn-outline py-2 px-2.5 text-xs">
+            Bulk +0.5 Cr
+          </button>
+        </div>
       </div>
 
       {/* Players Table */}
@@ -407,14 +445,24 @@ export default function AdminPlayersClient({ players, teams }) {
               Available for Team Selection
             </label>
 
-            <div className="flex justify-end gap-2 pt-1">
-              <button type="button" onClick={() => setEditModal(null)} className="cm-btn-outline text-xs">
-                Cancel
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleDeletePlayer(editModal)}
+                className="inline-flex items-center gap-1 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 px-3 py-2 text-xs font-bold"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Delete
               </button>
-              <button type="submit" disabled={busy || uploading} className="cm-btn-primary text-xs">
-                {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-                Save Changes
-              </button>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setEditModal(null)} className="cm-btn-outline text-xs">
+                  Cancel
+                </button>
+                <button type="submit" disabled={busy || uploading} className="cm-btn-primary text-xs">
+                  {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+                  Save Changes
+                </button>
+              </div>
             </div>
           </form>
         </div>

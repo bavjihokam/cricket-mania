@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { adminUpdateUserStatusAction } from "@/app/actions/admin";
+import { adminForceLogoutUserAction } from "@/app/actions/admin-deep";
 import { useUIStore } from "@/stores/useUIStore";
-import { Search, ShieldAlert, CheckCircle2, Loader2 } from "lucide-react";
+import { Search, ShieldAlert, CheckCircle2, Loader2, Sliders, LogOut, Snowflake } from "lucide-react";
 
 export default function AdminUsersClient({ users }) {
   const router = useRouter();
@@ -18,7 +20,20 @@ export default function AdminUsersClient({ users }) {
   const filtered = (users || []).filter((u) => {
     const q = search.trim().toLowerCase();
     if (!q) return true;
-    return (
+    async function quickLogout(u) {
+    const r = window.prompt(`Audit reason to force logout @${u.username}:`);
+    if (!r || r.trim().length < 4) return;
+    setBusyId(u._id);
+    try {
+      const res = await adminForceLogoutUserAction({ userId: u._id, reason: r });
+      addToast(res.ok ? res.message : res.error, res.ok ? "success" : "error");
+      if (res.ok) router.refresh();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
       (u.username || "").toLowerCase().includes(q) ||
       (u.email || "").toLowerCase().includes(q) ||
       (u.displayName || "").toLowerCase().includes(q) ||
@@ -42,6 +57,19 @@ export default function AdminUsersClient({ users }) {
         setReason("");
         router.refresh();
       }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function quickLogout(u) {
+    const r = window.prompt(`Audit reason to force logout @${u.username}:`);
+    if (!r || r.trim().length < 4) return;
+    setBusyId(u._id);
+    try {
+      const res = await adminForceLogoutUserAction({ userId: u._id, reason: r });
+      addToast(res.ok ? res.message : res.error, res.ok ? "success" : "error");
+      if (res.ok) router.refresh();
     } finally {
       setBusyId(null);
     }
@@ -91,10 +119,15 @@ export default function AdminUsersClient({ users }) {
                     {u.role}
                   </span>
                 </td>
-                <td className="px-3 py-3">
+                <td className="px-3 py-3 space-y-1">
                   <span className={u.status === "ACTIVE" ? "cm-badge-upcoming" : "cm-badge-live"}>
                     {u.status}
                   </span>
+                  {u.withdrawalsFrozen && (
+                    <span className="block text-[9px] font-black text-sky-700 inline-flex items-center gap-0.5">
+                      <Snowflake className="h-2.5 w-2.5" /> Frozen
+                    </span>
+                  )}
                 </td>
                 <td className="px-3 py-3 text-right font-black text-[#009656] tabular-nums">
                   ₹{Number(u.walletCoins || 0).toLocaleString("en-IN")}
@@ -102,30 +135,47 @@ export default function AdminUsersClient({ users }) {
                 <td className="px-3 py-3 text-center font-bold text-slate-600">
                   {u.teamsCount} / {u.entriesCount}
                 </td>
-                <td className="px-4 py-3 text-right">
+                <td className="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
+                  <Link
+                    href={`/admin/users/${u._id}`}
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#071B2D] text-white hover:bg-[#0D2E4A] px-2.5 py-1.5 text-[11px] font-bold"
+                  >
+                    <Sliders className="h-3 w-3 text-[#00D97E]" /> 360° Control
+                  </Link>
                   {u.role !== "SUPER_ADMIN" && (
-                    <button
-                      onClick={() => {
-                        setModalUser(u);
-                        setNextStatus(u.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE");
-                        setReason("");
-                      }}
-                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold ${
-                        u.status === "ACTIVE"
-                          ? "bg-rose-50 text-rose-600 hover:bg-rose-100"
-                          : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                      }`}
-                    >
-                      {u.status === "ACTIVE" ? (
-                        <>
-                          <ShieldAlert className="h-3.5 w-3.5" /> Suspend
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircle2 className="h-3.5 w-3.5" /> Reactivate
-                        </>
-                      )}
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        disabled={busyId === u._id}
+                        onClick={() => quickLogout(u)}
+                        title="Force Logout All Devices"
+                        className="inline-flex items-center gap-1 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 px-2 py-1.5 text-[11px] font-bold"
+                      >
+                        <LogOut className="h-3 w-3" />
+                      </button>
+                      <button
+                        onClick={() => {
+                          setModalUser(u);
+                          setNextStatus(u.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE");
+                          setReason("");
+                        }}
+                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold ${
+                          u.status === "ACTIVE"
+                            ? "bg-rose-50 text-rose-600 hover:bg-rose-100"
+                            : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                        }`}
+                      >
+                        {u.status === "ACTIVE" ? (
+                          <>
+                            <ShieldAlert className="h-3.5 w-3.5" /> Suspend
+                          </>
+                        ) : (
+                          <>
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Reactivate
+                          </>
+                        )}
+                      </button>
+                    </>
                   )}
                 </td>
               </tr>

@@ -160,6 +160,12 @@ export async function submitWithdrawalRequestAction({
     if (settings.withdrawalsEnabled === false) {
       return { ok: false, error: "Withdrawals are temporarily paused by administrators." };
     }
+    if (user.withdrawalsFrozen) {
+      return {
+        ok: false,
+        error: "Withdrawals are temporarily frozen on your account for compliance review. Please contact support.",
+      };
+    }
 
     const numAmount = Math.round(Number(amount));
     const minW = Number(settings.minWithdrawInr ?? 100);

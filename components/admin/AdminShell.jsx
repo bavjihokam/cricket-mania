@@ -31,11 +31,15 @@ import {
   ShieldCheck,
   Tag,
   LifeBuoy,
+  TrendingUp,
+  Sliders,
+  MessageSquareWarning,
+  Cpu,
 } from "lucide-react";
 
 const ADMIN_NAV = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard, perm: PERMISSIONS.ADMIN_DASHBOARD_VIEW },
-  { href: "/admin/users", label: "Users", icon: Users, perm: PERMISSIONS.USERS_VIEW },
+  { href: "/admin/users", label: "Users & 360°", icon: Users, perm: PERMISSIONS.USERS_VIEW },
   { href: "/admin/kyc", label: "KYC Queue", icon: ShieldCheck, perm: PERMISSIONS.USERS_MANAGE },
   { href: "/admin/support", label: "Support Desk", icon: LifeBuoy, perm: PERMISSIONS.USERS_VIEW },
   { href: "/admin/matches", label: "Matches", icon: Calendar, perm: PERMISSIONS.MATCHES_VIEW },
@@ -46,15 +50,19 @@ const ADMIN_NAV = [
   { href: "/admin/scoring", label: "Scoring", icon: Calculator, perm: PERMISSIONS.SCORING_VIEW },
   { href: "/admin/results", label: "Results", icon: Award, perm: PERMISSIONS.RESULTS_FINALIZE },
   { href: "/admin/leaderboards", label: "Live Monitor", icon: Radio, perm: PERMISSIONS.LEADERBOARDS_MONITOR },
-  { href: "/admin/wallet", label: "Wallet Admin", icon: Wallet, perm: PERMISSIONS.WALLET_VIEW },
+  { href: "/admin/finance", label: "Finance & GGR", icon: TrendingUp, perm: PERMISSIONS.REPORTS_VIEW },
+  { href: "/admin/wallet", label: "Wallet & Bonus", icon: Wallet, perm: PERMISSIONS.WALLET_VIEW },
   { href: "/admin/deposits", label: "UPI Deposits", icon: Receipt, perm: PERMISSIONS.WALLET_VIEW },
   { href: "/admin/withdrawals", label: "Withdrawals", icon: ShieldOff, perm: PERMISSIONS.WALLET_VIEW },
   { href: "/admin/transactions", label: "Transactions", icon: Receipt, perm: PERMISSIONS.WALLET_VIEW },
   { href: "/admin/referrals", label: "Referrals", icon: Gift, perm: PERMISSIONS.REFERRALS_VIEW },
+  { href: "/admin/cms", label: "CMS & Flags", icon: Sliders, perm: PERMISSIONS.CMS_MANAGE },
+  { href: "/admin/moderation", label: "Moderation", icon: MessageSquareWarning, perm: PERMISSIONS.MODERATION_MANAGE },
   { href: "/admin/notifications", label: "Notifications", icon: Bell, perm: PERMISSIONS.NOTIFICATIONS_BROADCAST },
   { href: "/admin/reports", label: "Reports", icon: BarChart3, perm: PERMISSIONS.REPORTS_VIEW },
   { href: "/admin/audit-logs", label: "Audit Logs", icon: FileText, perm: PERMISSIONS.AUDIT_LOGS_VIEW },
   { href: "/admin/roles", label: "Roles & RBAC", icon: KeyRound, perm: PERMISSIONS.ROLES_MANAGE },
+  { href: "/admin/system", label: "System Ops", icon: Cpu, perm: PERMISSIONS.SYSTEM_OPS },
   { href: "/admin/settings", label: "Settings", icon: Settings, perm: PERMISSIONS.SETTINGS_MANAGE },
 ];
 

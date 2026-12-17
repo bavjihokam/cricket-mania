@@ -7,7 +7,7 @@ import AdminMatchesClient from "@/components/admin/AdminMatchesClient";
 export const dynamic = "force-dynamic";
 
 export default async function AdminMatchesPage() {
-  await requireAdmin(PERMISSIONS.MATCHES_VIEW);
+  const admin = await requireAdmin(PERMISSIONS.MATCHES_VIEW);
   const db = await getDb();
 
   const [matches, tournaments, teams, players, playingXIs] = await Promise.all([
@@ -20,6 +20,7 @@ export default async function AdminMatchesPage() {
 
   return (
     <AdminMatchesClient
+      adminRole={admin.role}
       matches={serializeDoc(matches)}
       tournaments={serializeDoc(tournaments)}
       teams={serializeDoc(teams)}

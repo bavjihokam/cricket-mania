@@ -7,7 +7,7 @@ import AdminWalletClient from "@/components/admin/AdminWalletClient";
 export const dynamic = "force-dynamic";
 
 export default async function AdminWalletPage() {
-  await requireAdmin(PERMISSIONS.WALLET_VIEW);
+  const admin = await requireAdmin(PERMISSIONS.WALLET_VIEW);
   const db = await getDb();
 
   const [users, wallets, agg] = await Promise.all([
@@ -20,24 +20,47 @@ export default async function AdminWalletPage() {
           $group: {
             _id: null,
             totalCoins: { $sum: "$totalCoins" },
+            depositBalance: { $sum: "$depositBalance" },
+            winningsBalance: { $sum: "$winningsBalance" },
             availableCoins: { $sum: "$availableCoins" },
             promotionalCoins: { $sum: "$promotionalCoins" },
+            lockedBalance: { $sum: "$lockedBalance" },
+            dreamCoins: { $sum: "$dreamCoins" },
           },
         },
       ])
       .toArray(),
   ]);
 
-  const wMap = new Map(wallets.map((w) => [w.userId.toString(), w.totalCoins]));
-  const enriched = users.map((u) => ({
-    ...u,
-    totalCoins: wMap.get(u._id.toString()) || 0,
-  }));
+  const wMap = new Map(wallets.map((w) => [w.userId.toString(), w]));
+  const enriched = users.map((u) => {
+    const w = wMap.get(u._id.toString()) || {};
+    return {
+      ...u,
+      totalCoins: w.totalCoins || 0,
+      depositBalance: w.depositBalance || 0,
+      winningsBalance: w.winningsBalance || 0,
+      promotionalCoins: w.promotionalCoins || 0,
+      lockedBalance: w.lockedBalance || 0,
+      dreamCoins: w.dreamCoins || 0,
+    };
+  });
 
   return (
     <AdminWalletClient
+      adminRole={admin.role}
       users={serializeDoc(enriched)}
-      summary={agg[0] || { totalCoins: 0, availableCoins: 0, promotionalCoins: 0 }}
+      summary={
+        agg[0] || {
+          totalCoins: 0,
+          depositBalance: 0,
+          winningsBalance: 0,
+          availableCoins: 0,
+          promotionalCoins: 0,
+          lockedBalance: 0,
+          dreamCoins: 0,
+        }
+      }
     />
   );
 }

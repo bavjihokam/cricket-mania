@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   adminSaveContestAction,
   adminUpdateContestStatusAction,
 } from "@/app/actions/admin";
+import { adminDeleteContestAction } from "@/app/actions/admin-deep";
 import { useUIStore } from "@/stores/useUIStore";
-import { Plus, Loader2 } from "lucide-react";
+import { Plus, Loader2, Sliders, Trash2 } from "lucide-react";
 
 export default function AdminContestsClient({ contests, matches }) {
   const router = useRouter();
@@ -47,6 +49,23 @@ export default function AdminContestsClient({ contests, matches }) {
         contestId,
         status,
         reason: `Admin contest control: set status to ${status}`,
+      });
+      addToast(res.ok ? res.message : res.error, res.ok ? "success" : "error");
+      if (res.ok) router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteContest(c) {
+    const reason = window.prompt(`Audit reason to delete "${c.name}"${c.joinedCount > 0 ? " (entries will be auto-refunded)" : ""}:`);
+    if (!reason || reason.trim().length < 4) return;
+    setBusy(true);
+    try {
+      const res = await adminDeleteContestAction({
+        contestId: c._id,
+        refundEntries: c.joinedCount > 0,
+        reason,
       });
       addToast(res.ok ? res.message : res.error, res.ok ? "success" : "error");
       if (res.ok) router.refresh();
@@ -172,7 +191,24 @@ export default function AdminContestsClient({ contests, matches }) {
           <tbody className="divide-y divide-slate-100">
             {contests.map((c) => {
               const m = matchMap.get(c.matchId);
-              return (
+              async function deleteContest(c) {
+    const reason = window.prompt(`Audit reason to delete "${c.name}"${c.joinedCount > 0 ? " (entries will be auto-refunded)" : ""}:`);
+    if (!reason || reason.trim().length < 4) return;
+    setBusy(true);
+    try {
+      const res = await adminDeleteContestAction({
+        contestId: c._id,
+        refundEntries: c.joinedCount > 0,
+        reason,
+      });
+      addToast(res.ok ? res.message : res.error, res.ok ? "success" : "error");
+      if (res.ok) router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
                 <tr key={c._id} className="hover:bg-slate-50">
                   <td className="px-4 py-3">
                     <p className="font-extrabold text-[#071B2D]">{c.name}</p>
@@ -193,6 +229,12 @@ export default function AdminContestsClient({ contests, matches }) {
                     </span>
                   </td>
                   <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap">
+                    <Link
+                      href={`/admin/contests/${c._id}`}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#071B2D] text-white px-2 py-1 text-[10px] font-bold"
+                    >
+                      <Sliders className="h-3 w-3 text-[#00D97E]" /> Deep Edit
+                    </Link>
                     {c.status !== "OPEN" && c.status !== "COMPLETED" && (
                       <button
                         disabled={busy}
@@ -220,6 +262,14 @@ export default function AdminContestsClient({ contests, matches }) {
                         Cancel &amp; Refund
                       </button>
                     )}
+                    <button
+                      disabled={busy}
+                      onClick={() => deleteContest(c)}
+                      title="Delete Contest"
+                      className="inline-flex items-center rounded-lg bg-slate-100 hover:bg-rose-100 text-rose-600 px-1.5 py-1 text-[10px] font-bold"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
                   </td>
                 </tr>
               );

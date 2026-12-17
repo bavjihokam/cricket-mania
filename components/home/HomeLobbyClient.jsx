@@ -111,11 +111,18 @@ export default function HomeLobbyClient({
   user,
   myActiveMatches = [],
   reminderMatchIds = [],
+  promoBanners = null,
+  featureFlags = null,
   mode = "home",
 }) {
   const router = useRouter();
   const addToast = useUIStore((s) => s.addToast);
   const { isHi, t, tx } = useLang();
+  const banners = useMemo(
+    () => (Array.isArray(promoBanners) && promoBanners.length > 0 ? promoBanners : PROMO_BANNERS),
+    [promoBanners]
+  );
+  const multiSportEnabled = featureFlags?.enableMultiSport !== false;
   const [sportTab, setSportTab] = useState("CRICKET");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -125,12 +132,12 @@ export default function HomeLobbyClient({
   const reminderSet = useMemo(() => new Set(reminderMatchIds || []), [reminderMatchIds]);
 
   useEffect(() => {
-    if (mode !== "home") return;
+    if (mode !== "home" || banners.length <= 1) return;
     const timer = setInterval(() => {
-      setBannerIdx((i) => (i + 1) % PROMO_BANNERS.length);
+      setBannerIdx((i) => (i + 1) % banners.length);
     }, 5500);
     return () => clearInterval(timer);
-  }, [mode]);
+  }, [mode, banners.length]);
 
   const [pullStartY, setPullStartY] = useState(null);
   const [pullDistance, setPullDistance] = useState(0);
@@ -194,7 +201,7 @@ export default function HomeLobbyClient({
       )}
 
       {/* Dream11 Multi-Sport Switcher Bar (Cricket / Football / Kabaddi / Basketball) */}
-      {mode === "home" && (
+      {mode === "home" && multiSportEnabled && (
         <div className="grid grid-cols-4 gap-2 cm-card p-1.5">
           {SPORT_TABS.map((sp) => {
             const active = sportTab === sp.key;
@@ -368,26 +375,27 @@ export default function HomeLobbyClient({
       )}
 
       {/* Dream11-Style Swipeable Offer & Tournament Promo Banner Slider */}
-      {mode === "home" && (() => {
-        const b = PROMO_BANNERS[bannerIdx];
+      {mode === "home" && banners.length > 0 && (() => {
+        const safeIdx = bannerIdx % banners.length;
+        const b = banners[safeIdx] || banners[0];
         return (
           <div className="space-y-3">
-            <div className={`rounded-3xl bg-gradient-to-r ${b.grad} text-white p-5 sm:p-6 shadow-xl relative overflow-hidden`}>
+            <div className={`rounded-3xl bg-gradient-to-r ${b.grad || "from-[#071B2D] via-[#0B3542] to-[#007B4B]"} text-white p-5 sm:p-6 shadow-xl relative overflow-hidden`}>
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
                 <div className="space-y-1.5 max-w-2xl">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/20 px-2.5 py-0.5 text-[10px] font-black text-[#FFB020]">
-                    <Sparkles className="h-3 w-3" /> {isHi ? b.badgeHi : b.badge}
+                    <Sparkles className="h-3 w-3" /> {isHi && b.badgeHi ? b.badgeHi : b.badge}
                   </span>
-                  <h1 className="text-lg sm:text-xl font-black tracking-tight">{isHi ? b.titleHi : b.title}</h1>
-                  <p className="text-xs text-slate-200">{isHi ? b.subtitleHi : b.subtitle}</p>
+                  <h1 className="text-lg sm:text-xl font-black tracking-tight">{isHi && b.titleHi ? b.titleHi : b.title}</h1>
+                  <p className="text-xs text-slate-200">{isHi && b.subtitleHi ? b.subtitleHi : b.subtitle}</p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <Link href={b.href} className="cm-btn-primary text-xs px-5">
-                    {isHi ? b.ctaHi : b.cta} <ArrowRight className="h-3.5 w-3.5" />
+                  <Link href={b.href || "/home"} className="cm-btn-primary text-xs px-5">
+                    {isHi && b.ctaHi ? b.ctaHi : b.cta} <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                   <button
                     type="button"
-                    onClick={() => setBannerIdx((i) => (i - 1 + PROMO_BANNERS.length) % PROMO_BANNERS.length)}
+                    onClick={() => setBannerIdx((i) => (i - 1 + banners.length) % banners.length)}
                     className="p-2 rounded-xl bg-white/10 hover:bg-white/20 transition"
                     aria-label={tx("Previous offer", "पिछला ऑफ़र")}
                   >
@@ -395,7 +403,7 @@ export default function HomeLobbyClient({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setBannerIdx((i) => (i + 1) % PROMO_BANNERS.length)}
+                    onClick={() => setBannerIdx((i) => (i + 1) % banners.length)}
                     className="p-2 rounded-xl bg-white/10 hover:bg-white/20 transition"
                     aria-label={tx("Next offer", "अगला ऑफ़र")}
                   >
@@ -404,13 +412,13 @@ export default function HomeLobbyClient({
                 </div>
               </div>
               <div className="flex items-center gap-1.5 mt-4">
-                {PROMO_BANNERS.map((_, i) => (
+                {banners.map((_, i) => (
                   <button
                     key={i}
                     type="button"
                     onClick={() => setBannerIdx(i)}
                     className={`h-1.5 rounded-full transition-all ${
-                      i === bannerIdx ? "w-6 bg-[#00D97E]" : "w-2 bg-white/30"
+                      i === safeIdx ? "w-6 bg-[#00D97E]" : "w-2 bg-white/30"
                     }`}
                     aria-label={tx(`Banner ${i + 1}`, `बैनर ${i + 1}`)}
                   />
