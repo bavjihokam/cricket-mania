@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 48" fill="none">
+  <defs>
+    <linearGradient id="cmG" x1="0" y1="0" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00D97E"/>
+      <stop offset="100%" stop-color="#008F53"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="44" height="44" rx="13" fill="url(#cmG)"/>
+  <circle cx="24" cy="24" r="15" fill="#071B2D"/>
+  <path d="M14 17C18 20.5 19 27 15.5 32.5" stroke="#00D97E" stroke-width="2" stroke-dasharray="3 2" stroke-linecap="round"/>
+  <path d="M34 17C30 20.5 29 27 32.5 32.5" stroke="#00D97E" stroke-width="2" stroke-dasharray="3 2" stroke-linecap="round"/>
+  <path d="M24 16L25.9 20.1L30.4 20.7L27.1 23.8L27.9 28.2L24 26L20.1 28.2L20.9 23.8L17.6 20.7L22.1 20.1L24 16Z" fill="#FFB020"/>
+  <text x="56" y="22" font-family="Inter, system-ui, sans-serif" font-weight="900" font-size="18" fill="#FFFFFF" letter-spacing="0.5">CRICKET</text>
+  <text x="56" y="40" font-family="Inter, system-ui, sans-serif" font-weight="800" font-size="14" fill="#00D97E" letter-spacing="2.6">MANIA</text>
+</svg>

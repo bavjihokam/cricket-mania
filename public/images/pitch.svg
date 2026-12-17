@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 560" fill="none">
+  <defs>
+    <radialGradient id="fieldGrad" cx="50%" cy="50%" r="60%">
+      <stop offset="0%" stop-color="#1E8B4C"/>
+      <stop offset="100%" stop-color="#0E5C2E"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="560" rx="24" fill="url(#fieldGrad)"/>
+  <g opacity="0.14">
+    <rect x="0" y="0" width="400" height="40" fill="#FFFFFF"/>
+    <rect x="0" y="80" width="400" height="40" fill="#FFFFFF"/>
+    <rect x="0" y="160" width="400" height="40" fill="#FFFFFF"/>
+    <rect x="0" y="240" width="400" height="40" fill="#FFFFFF"/>
+    <rect x="0" y="320" width="400" height="40" fill="#FFFFFF"/>
+    <rect x="0" y="400" width="400" height="40" fill="#FFFFFF"/>
+    <rect x="0" y="480" width="400" height="40" fill="#FFFFFF"/>
+  </g>
+  <ellipse cx="200" cy="280" rx="176" ry="250" stroke="rgba(255,255,255,0.45)" stroke-width="2.5"/>
+  <ellipse cx="200" cy="280" rx="108" ry="158" stroke="rgba(255,255,255,0.35)" stroke-width="1.5" stroke-dasharray="6 6"/>
+  <rect x="174" y="205" width="52" height="150" rx="6" fill="#E3C79A" stroke="rgba(255,255,255,0.65)" stroke-width="1.5"/>
+  <line x1="174" y1="226" x2="226" y2="226" stroke="#FFFFFF" stroke-width="1.5"/>
+  <line x1="174" y1="334" x2="226" y2="334" stroke="#FFFFFF" stroke-width="1.5"/>
+  <rect x="195" y="218" width="10" height="3" rx="1" fill="#071B2D"/>
+  <rect x="195" y="339" width="10" height="3" rx="1" fill="#071B2D"/>
+</svg>

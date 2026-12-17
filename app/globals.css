@@ -1,0 +1,81 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-[#F4F6F8] text-[#071B2D] antialiased selection:bg-[#00B86B]/20 selection:text-[#071B2D];
+  }
+}
+
+@layer components {
+  .cm-card {
+    @apply bg-white rounded-2xl border border-slate-200/80 shadow-card transition-all duration-200;
+  }
+  .cm-card-hover {
+    @apply cm-card hover:shadow-cardHover hover:border-emerald-200/80;
+  }
+  .cm-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-[#00B86B] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#009656] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed transition;
+  }
+  .cm-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-[#071B2D] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#0B243B] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed transition;
+  }
+  .cm-btn-outline {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-[#071B2D] hover:bg-slate-50 active:scale-[0.98] disabled:opacity-50 transition;
+  }
+  .cm-input {
+    @apply w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#071B2D] placeholder:text-slate-400 focus:border-[#00B86B] focus:outline-none focus:ring-2 focus:ring-[#00B86B]/20 transition;
+  }
+  .cm-label {
+    @apply block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1.5;
+  }
+  .cm-badge-live {
+    @apply inline-flex items-center gap-1.5 rounded-full bg-rose-500/10 px-2.5 py-0.5 text-xs font-bold text-rose-600 border border-rose-200;
+  }
+  .cm-badge-upcoming {
+    @apply inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-bold text-emerald-700 border border-emerald-200;
+  }
+  .cm-badge-completed {
+    @apply inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-600 border border-slate-200;
+  }
+  .cm-badge-demo {
+    @apply inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700 border border-amber-200;
+  }
+}
+
+/* Custom sleek scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(7, 27, 45, 0.22);
+  border-radius: 999px;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Optional Dream11 Crimson Theme Override */
+html[data-theme="crimson"] header {
+  background: linear-gradient(90deg, #1b0609 0%, #3a0910 55%, #160507 100%) !important;
+  border-bottom-color: rgba(225, 29, 46, 0.35) !important;
+}
+html[data-theme="crimson"] .cm-btn-primary {
+  background-color: #00b86b;
+}
+html[data-theme="crimson"] .cm-btn-secondary {
+  background-color: #b91c1c;
+}
+html[data-theme="crimson"] .cm-btn-secondary:hover {
+  background-color: #991b1b;
+}

@@ -1,0 +1,39 @@
+{
+  "name": "cricket-mania",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cricket Mania — Production Fantasy Cricket Platform with Live Sports API & Audited INR UPI Wallet",
+  "packageManager": "pnpm@12.22.0",
+  "scripts": {
+    "dev": "node server.js",
+    "next:dev": "next dev --webpack -p 3000",
+    "build": "next build --webpack",
+    "start": "NODE_ENV=production node server.js",
+    "db:setup": "node scripts/setup-db.js",
+    "db:seed": "node scripts/seed.js",
+    "sync:photos": "node scripts/sync-player-photos.js",
+    "refresh:demo": "node scripts/refresh-demo-schedule.js",
+    "test:verify": "node scripts/verify-all.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "firebase": "^11.6.0",
+    "firebase-admin": "^13.2.0",
+    "lucide-react": "^0.468.0",
+    "mongodb": "^6.20.0",
+    "next": "16.5.0",
+    "qrcode": "^1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "recharts": "^2.15.1",
+    "socket.io": "^4.8.1",
+    "socket.io-client": "^4.8.1",
+    "zod": "^3.24.2",
+    "zustand": "^5.0.3"
+  },
+  "devDependencies": {
+    "autoprefixer": "^10.4.21",
+    "postcss": "^8.5.6",
+    "tailwindcss": "^3.4.17"
+  }
+}
