@@ -8,13 +8,15 @@ import {
   adminDeleteContestAction,
   adminCloneContestToMatchesAction,
   adminRefundSingleEntryAction,
+  adminOverrideContestEntryRankAction,
 } from "@/app/actions/admin-deep";
 import { useUIStore } from "@/stores/useUIStore";
-import { ArrowLeft, Plus, Trash2, Copy, RotateCcw, Loader2, Save, Eye } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Copy, RotateCcw, Loader2, Save, Eye, Crown, X } from "lucide-react";
 
-export default function AdminContestDetailClient({ contest, match, upcomingMatches, entries }) {
+export default function AdminContestDetailClient({ adminRole = "ADMIN", contest, match, upcomingMatches, entries }) {
   const router = useRouter();
   const addToast = useUIStore((s) => s.addToast);
+  const isSuper = adminRole === "SUPER_ADMIN";
   const [busy, setBusy] = useState(false);
 
   const [form, setForm] = useState({
@@ -42,6 +44,7 @@ export default function AdminContestDetailClient({ contest, match, upcomingMatch
   const [cloneMatchIds, setCloneMatchIds] = useState([]);
   const [cloneReason, setCloneReason] = useState("");
   const [inspectEntry, setInspectEntry] = useState(null);
+  const [rankModal, setRankModal] = useState(null);
 
   const totalBreakupPayout = tiers.reduce(
     (sum, t) => sum + Math.max(0, Number(t.rankTo) - Number(t.rankFrom) + 1) * Number(t.prizeCoins || 0),
@@ -108,6 +111,48 @@ export default function AdminContestDetailClient({ contest, match, upcomingMatch
       const res = await adminRefundSingleEntryAction({ entryId, reason });
       addToast(res.ok ? res.message : res.error, res.ok ? "success" : "error");
       if (res.ok) router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveRankOverride(e) {
+    e.preventDefault();
+    if (!rankModal) return;
+    setBusy(true);
+    try {
+      const res = await adminOverrideContestEntryRankAction({
+        entryId: rankModal.entryId,
+        manualScoreOverride:
+          rankModal.manualScoreOverride === "" ? "" : Number(rankModal.manualScoreOverride),
+        pinnedRank: rankModal.pinnedRank === "" ? "" : Number(rankModal.pinnedRank),
+        reason: rankModal.reason,
+      });
+      addToast(res.ok ? res.message : res.error, res.ok ? "success" : "error");
+      if (res.ok) {
+        setRankModal(null);
+        router.refresh();
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function clearRankOverride(e) {
+    e.preventDefault();
+    if (!rankModal) return;
+    setBusy(true);
+    try {
+      const res = await adminOverrideContestEntryRankAction({
+        entryId: rankModal.entryId,
+        clearOverrides: true,
+        reason: rankModal.reason || "Cleared manual score/rank overrides to restore natural leaderboard",
+      });
+      addToast(res.ok ? res.message : res.error, res.ok ? "success" : "error");
+      if (res.ok) {
+        setRankModal(null);
+        router.refresh();
+      }
     } finally {
       setBusy(false);
     }
@@ -396,6 +441,25 @@ export default function AdminContestDetailClient({ contest, match, upcomingMatch
                     >
                       <Eye className="h-3 w-3" /> XI
                     </button>
+                    {isSuper && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          setRankModal({
+                            entryId: e._id,
+                            label: `@${e.username} — ${e.teamName}`,
+                            manualScoreOverride: typeof e.manualScoreOverride === "number" ? String(e.manualScoreOverride) : "",
+                            pinnedRank: typeof e.pinnedRank === "number" ? String(e.pinnedRank) : "",
+                            reason: "",
+                          })
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg bg-amber-50 text-amber-800 px-2 py-1 text-[10px] font-bold hover:bg-amber-100"
+                        title="Pin this entry's rank or override its points"
+                      >
+                        <Crown className="h-3 w-3" /> Rank
+                      </button>
+                    )}
                     {e.status !== "CANCELLED" && e.status !== "REFUNDED" && (
                       <button
                         type="button"
@@ -434,6 +498,39 @@ export default function AdminContestDetailClient({ contest, match, upcomingMatch
               Close XI Preview
             </button>
           </div>
+        </div>
+      )}
+
+      {rankModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <form onSubmit={saveRankOverride} className="bg-white rounded-2xl max-w-md w-full p-5 space-y-3.5 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black text-[#071B2D]">Override Entry Rank / Points</h3>
+              <button type="button" onClick={() => setRankModal(null)}><X className="h-4 w-4" /></button>
+            </div>
+            <p className="text-[11px] text-slate-500">{rankModal.label}</p>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="cm-label">Points override (blank = natural)</label>
+                <input type="number" step="0.5" min={-500} max={10000} value={rankModal.manualScoreOverride} onChange={(e) => setRankModal({ ...rankModal, manualScoreOverride: e.target.value })} className="cm-input text-xs" placeholder="Natural" />
+              </div>
+              <div>
+                <label className="cm-label">Pinned rank (blank = natural)</label>
+                <input type="number" min={1} max={100000} value={rankModal.pinnedRank} onChange={(e) => setRankModal({ ...rankModal, pinnedRank: e.target.value })} className="cm-input text-xs" placeholder="Natural" />
+              </div>
+            </div>
+            <div>
+              <label className="cm-label">Mandatory Audit Reason (min 5 chars)</label>
+              <input required minLength={5} value={rankModal.reason} onChange={(e) => setRankModal({ ...rankModal, reason: e.target.value })} placeholder="e.g., Official result correction — pinned to rank 1" className="cm-input text-xs" />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setRankModal(null)} className="cm-btn-outline text-xs">Cancel</button>
+              <button type="button" disabled={busy} onClick={clearRankOverride} className="rounded-lg bg-rose-50 text-rose-700 px-3 py-2 text-xs font-bold hover:bg-rose-100">Clear Overrides</button>
+              <button type="submit" disabled={busy} className="cm-btn-primary text-xs">
+                {busy && <Loader2 className="h-4 w-4 animate-spin" />} Apply Override
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

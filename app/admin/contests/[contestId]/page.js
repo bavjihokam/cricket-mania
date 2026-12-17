@@ -8,7 +8,7 @@ import AdminContestDetailClient from "@/components/admin/AdminContestDetailClien
 export const dynamic = "force-dynamic";
 
 export default async function AdminContestDetailPage({ params }) {
-  await requireAdmin(PERMISSIONS.CONTESTS_VIEW);
+  const admin = await requireAdmin(PERMISSIONS.CONTESTS_VIEW);
   const { contestId } = await params;
   const cid = toObjectId(contestId);
   if (!cid) notFound();
@@ -52,6 +52,7 @@ export default async function AdminContestDetailPage({ params }) {
 
   return (
     <AdminContestDetailClient
+      adminRole={admin.role}
       contest={serializeDoc(contest)}
       match={serializeDoc(match)}
       upcomingMatches={serializeDoc(upcomingMatches)}

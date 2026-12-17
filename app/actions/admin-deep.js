@@ -502,6 +502,7 @@ export async function adminUpdateMatchDetailsAction({
   isFeatured,
   isPublished,
   isDemoData,
+  manualSyncLocked,
   venueStats,
   headToHead,
   reason,
@@ -535,6 +536,8 @@ export async function adminUpdateMatchDetailsAction({
       isFeatured: Boolean(isFeatured),
       isPublished: Boolean(isPublished),
       isDemoData: Boolean(isDemoData),
+      manualSyncLocked:
+        manualSyncLocked !== undefined ? Boolean(manualSyncLocked) : Boolean(existing.manualSyncLocked),
       updatedAt: new Date(),
     };
 
@@ -861,7 +864,55 @@ export async function adminUpdateLiveCommentaryAction({
   }
 }
 
-export async function adminOverridePlayerPointsAction({ matchId, playerId, manualPoints, reason }) {
+export async function adminToggleMatchSyncLockAction({ matchId, locked, reason }) {
+  try {
+    const admin = await assertServerActionAdmin(PERMISSIONS.MATCHES_DEEP_MANAGE);
+    const auditReason = cleanReason(reason || (locked ? "Enabled manual API sync lock" : "Released manual API sync lock"));
+    const mid = toObjectId(matchId);
+    if (!mid) return { ok: false, error: "Invalid match ID." };
+
+    const db = await getDb();
+    const match = await db.collection(COLLECTIONS.MATCHES).findOne({ _id: mid });
+    if (!match) return { ok: false, error: "Match not found." };
+
+    const nextLocked = Boolean(locked);
+    await db.collection(COLLECTIONS.MATCHES).updateOne(
+      { _id: mid },
+      { $set: { manualSyncLocked: nextLocked, updatedAt: new Date() } }
+    );
+
+    await logAuditEvent({
+      actorId: admin._id,
+      actorUsername: admin.username,
+      actorRole: admin.role,
+      action: nextLocked ? "MATCH_SYNC_LOCK_ENABLED" : "MATCH_SYNC_LOCK_DISABLED",
+      entityType: "match",
+      entityId: mid.toString(),
+      reason: auditReason,
+      after: { manualSyncLocked: nextLocked },
+    });
+
+    revalidatePath("/admin/matches");
+    revalidatePath("/admin/system");
+    revalidatePath(`/match/${mid.toString()}`);
+    return {
+      ok: true,
+      message: nextLocked
+        ? `API Sync LOCKED for ${match.team1Short} vs ${match.team2Short} (manual control protected).`
+        : `API Sync UNLOCKED for ${match.team1Short} vs ${match.team2Short}.`,
+    };
+  } catch (err) {
+    return { ok: false, error: err?.message || "Failed to toggle match sync lock." };
+  }
+}
+
+export async function adminOverridePlayerPointsAction({
+  matchId,
+  playerId,
+  manualPoints,
+  silent = true,
+  reason,
+}) {
   try {
     const admin = await assertServerActionAdmin(PERMISSIONS.MATCHES_DEEP_MANAGE);
     const auditReason = cleanReason(reason, 5);
@@ -884,7 +935,7 @@ export async function adminOverridePlayerPointsAction({ matchId, playerId, manua
       matchId: mid,
       playerId: pid,
       eventType: "MANUAL_POINTS_OVERRIDE",
-      payload: { manualPoints: pts, reason: auditReason },
+      payload: { manualPoints: pts, silent: Boolean(silent), reason: auditReason },
       status: "ACTIVE",
       recordedBy: admin.username,
       createdAt: new Date(),
@@ -900,18 +951,289 @@ export async function adminOverridePlayerPointsAction({ matchId, playerId, manua
       entityType: "playerPoints",
       entityId: `${mid.toString()}:${pid.toString()}`,
       reason: auditReason,
-      metadata: { playerName: player.name, manualPoints: pts, recalc },
+      metadata: { playerName: player.name, manualPoints: pts, silent: Boolean(silent), recalc },
     });
 
     revalidatePath("/admin/matches");
     revalidatePath("/admin/scoring");
+    revalidatePath("/admin/leaderboards");
     revalidatePath(`/match/${mid.toString()}`);
     return {
       ok: true,
-      message: `Overrode ${player.name} to ${pts} pts and recalculated ${recalc.teamsUpdated || 0} team(s)!`,
+      message: `Set ${player.name} to ${pts} pts (${silent ? "Silent" : "Labelled"}) & recalculated ${
+        recalc.teamsRecalculated || 0
+      } team(s)!`,
     };
   } catch (err) {
     return { ok: false, error: err?.message || "Failed to override player points." };
+  }
+}
+
+export async function adminClearPlayerPointsOverrideAction({ matchId, playerId, reason }) {
+  try {
+    const admin = await assertServerActionAdmin(PERMISSIONS.MATCHES_DEEP_MANAGE);
+    const auditReason = cleanReason(reason || "Cleared manual override to restore automatic scoring");
+    const mid = toObjectId(matchId);
+    const pid = toObjectId(playerId);
+    if (!mid || !pid) return { ok: false, error: "Invalid match or player ID." };
+
+    const db = await getDb();
+    const [match, player] = await Promise.all([
+      db.collection(COLLECTIONS.MATCHES).findOne({ _id: mid }),
+      db.collection(COLLECTIONS.PLAYERS).findOne({ _id: pid }),
+    ]);
+    if (!match || !player) return { ok: false, error: "Match or player not found." };
+
+    const voidRes = await db.collection(COLLECTIONS.MATCH_EVENTS).updateMany(
+      {
+        matchId: mid,
+        playerId: pid,
+        eventType: "MANUAL_POINTS_OVERRIDE",
+        status: { $ne: "VOIDED" },
+      },
+      {
+        $set: {
+          status: "VOIDED",
+          voidedBy: admin.username,
+          voidedAt: new Date(),
+          voidReason: auditReason,
+        },
+      }
+    );
+
+    const recalc = await recalculateMatchScores(mid.toString());
+
+    await logAuditEvent({
+      actorId: admin._id,
+      actorUsername: admin.username,
+      actorRole: admin.role,
+      action: "PLAYER_POINTS_OVERRIDE_CLEARED",
+      entityType: "playerPoints",
+      entityId: `${mid.toString()}:${pid.toString()}`,
+      reason: auditReason,
+      metadata: { playerName: player.name, voidedEvents: voidRes.modifiedCount, recalc },
+    });
+
+    revalidatePath("/admin/matches");
+    revalidatePath("/admin/scoring");
+    revalidatePath("/admin/leaderboards");
+    revalidatePath(`/match/${mid.toString()}`);
+    return {
+      ok: true,
+      message: `Cleared override for ${player.name} (${voidRes.modifiedCount} event voided) & recalculated ${
+        recalc.teamsRecalculated || 0
+      } team(s)!`,
+    };
+  } catch (err) {
+    return { ok: false, error: err?.message || "Failed to clear player points override." };
+  }
+}
+
+export async function adminEditUserFantasyTeamAction({
+  fantasyTeamId,
+  teamName,
+  playerIds = [],
+  captainId,
+  viceCaptainId,
+  manualScoreOverride,
+  clearScoreOverride = false,
+  reason,
+}) {
+  try {
+    const admin = await assertServerActionAdmin(PERMISSIONS.SYSTEM_OPS);
+    const auditReason = cleanReason(reason, 5);
+    const tid = toObjectId(fantasyTeamId);
+    if (!tid) return { ok: false, error: "Invalid Fantasy Team ID." };
+
+    const db = await getDb();
+    const team = await db.collection(COLLECTIONS.FANTASY_TEAMS).findOne({ _id: tid });
+    if (!team) return { ok: false, error: "Fantasy team not found." };
+
+    const match = await db.collection(COLLECTIONS.MATCHES).findOne({ _id: team.matchId });
+    if (!match) return { ok: false, error: "Match not found." };
+
+    const uniqueIds = [...new Set((playerIds || []).map((id) => String(id).trim()).filter(Boolean))];
+    if (uniqueIds.length !== 11) {
+      return { ok: false, error: `Exactly 11 unique players must be selected (currently ${uniqueIds.length}).` };
+    }
+
+    const capStr = String(captainId || "").trim();
+    const vcStr = String(viceCaptainId || "").trim();
+    if (!uniqueIds.includes(capStr) || !uniqueIds.includes(vcStr) || capStr === vcStr) {
+      return { ok: false, error: "Captain and Vice-Captain must be two different players inside the selected 11." };
+    }
+
+    const pObjIds = uniqueIds.map(toObjectId).filter(Boolean);
+    if (pObjIds.length !== 11) return { ok: false, error: "Invalid player IDs in selection." };
+
+    const squadPlayers = await db
+      .collection(COLLECTIONS.PLAYERS)
+      .find({ _id: { $in: pObjIds }, realTeamId: { $in: [match.team1Id, match.team2Id] } })
+      .toArray();
+    if (squadPlayers.length !== 11) {
+      return { ok: false, error: "All 11 players must belong to the match's two teams." };
+    }
+
+    const creditsUsed =
+      Math.round(squadPlayers.reduce((sum, p) => sum + Number(p.credits || 0), 0) * 10) / 10;
+
+    const cleanName = String(teamName || team.teamName || "Team 1").trim().slice(0, 40) || team.teamName;
+    const setPatch = {
+      teamName: cleanName,
+      playerIds: pObjIds,
+      captainId: toObjectId(capStr),
+      viceCaptainId: toObjectId(vcStr),
+      creditsUsed,
+      totalCredits: creditsUsed,
+      updatedAt: new Date(),
+    };
+    const unsetPatch = {};
+
+    if (clearScoreOverride) {
+      unsetPatch.manualScoreOverride = "";
+    } else if (manualScoreOverride !== "" && manualScoreOverride !== null && manualScoreOverride !== undefined) {
+      const numScore = Number(manualScoreOverride);
+      if (!Number.isFinite(numScore) || numScore < -500 || numScore > 10000) {
+        return { ok: false, error: "Manual team score override must be between -500 and 10,000." };
+      }
+      setPatch.manualScoreOverride = numScore;
+    }
+
+    const updateDoc =
+      Object.keys(unsetPatch).length > 0 ? { $set: setPatch, $unset: unsetPatch } : { $set: setPatch };
+    await db.collection(COLLECTIONS.FANTASY_TEAMS).updateOne({ _id: tid }, updateDoc);
+
+    const recalc = await recalculateMatchScores(team.matchId.toString());
+
+    await logAuditEvent({
+      actorId: admin._id,
+      actorUsername: admin.username,
+      actorRole: admin.role,
+      action: "FANTASY_TEAM_ADMIN_EDITED",
+      entityType: "fantasyTeam",
+      entityId: tid.toString(),
+      reason: auditReason,
+      before: {
+        teamName: team.teamName,
+        captainId: team.captainId?.toString(),
+        viceCaptainId: team.viceCaptainId?.toString(),
+        manualScoreOverride: team.manualScoreOverride ?? null,
+      },
+      after: {
+        teamName: cleanName,
+        captainId: capStr,
+        viceCaptainId: vcStr,
+        manualScoreOverride: clearScoreOverride ? null : setPatch.manualScoreOverride ?? team.manualScoreOverride ?? null,
+        recalc,
+      },
+    });
+
+    revalidatePath("/admin/contests");
+    revalidatePath("/admin/users");
+    revalidatePath(`/admin/users/${team.userId.toString()}`);
+    revalidatePath(`/match/${team.matchId.toString()}`);
+    revalidatePath("/my-matches");
+    return {
+      ok: true,
+      message: `Updated ${cleanName} (11 players, C/VC${
+        clearScoreOverride
+          ? ", cleared score override"
+          : setPatch.manualScoreOverride !== undefined
+          ? `, score override ${setPatch.manualScoreOverride} pts`
+          : ""
+      }) & recalculated ${recalc.contestsUpdated || 0} contest(s)!`,
+    };
+  } catch (err) {
+    return { ok: false, error: err?.message || "Failed to edit user fantasy team." };
+  }
+}
+
+export async function adminOverrideContestEntryRankAction({
+  entryId,
+  manualScoreOverride,
+  pinnedRank,
+  clearOverrides = false,
+  reason,
+}) {
+  try {
+    const admin = await assertServerActionAdmin(PERMISSIONS.SYSTEM_OPS);
+    const auditReason = cleanReason(reason, 5);
+    const eid = toObjectId(entryId);
+    if (!eid) return { ok: false, error: "Invalid entry ID." };
+
+    const db = await getDb();
+    const entry = await db.collection(COLLECTIONS.CONTEST_ENTRIES).findOne({ _id: eid });
+    if (!entry) return { ok: false, error: "Contest entry not found." };
+
+    const setPatch = { updatedAt: new Date() };
+    const unsetPatch = {};
+
+    if (clearOverrides) {
+      unsetPatch.manualScoreOverride = "";
+      unsetPatch.pinnedRank = "";
+    } else {
+      if (manualScoreOverride === "" || manualScoreOverride === null || manualScoreOverride === undefined) {
+        unsetPatch.manualScoreOverride = "";
+      } else {
+        const scoreNum = Number(manualScoreOverride);
+        if (!Number.isFinite(scoreNum) || scoreNum < -500 || scoreNum > 10000) {
+          return { ok: false, error: "Entry score override must be between -500 and 10,000." };
+        }
+        setPatch.manualScoreOverride = scoreNum;
+      }
+
+      if (pinnedRank === "" || pinnedRank === null || pinnedRank === undefined) {
+        unsetPatch.pinnedRank = "";
+      } else {
+        const rankNum = Math.round(Number(pinnedRank));
+        if (!Number.isFinite(rankNum) || rankNum < 1 || rankNum > 100000) {
+          return { ok: false, error: "Pinned rank must be a positive integer (>= 1)." };
+        }
+        setPatch.pinnedRank = rankNum;
+      }
+    }
+
+    const updateDoc =
+      Object.keys(unsetPatch).length > 0 ? { $set: setPatch, $unset: unsetPatch } : { $set: setPatch };
+    await db.collection(COLLECTIONS.CONTEST_ENTRIES).updateOne({ _id: eid }, updateDoc);
+
+    const recalc = await recalculateMatchScores(entry.matchId.toString());
+
+    await logAuditEvent({
+      actorId: admin._id,
+      actorUsername: admin.username,
+      actorRole: admin.role,
+      action: clearOverrides ? "CONTEST_ENTRY_OVERRIDE_CLEARED" : "CONTEST_ENTRY_RANK_OVERRIDE",
+      entityType: "contestEntry",
+      entityId: eid.toString(),
+      reason: auditReason,
+      before: {
+        rank: entry.rank,
+        totalPoints: entry.totalPoints,
+        pinnedRank: entry.pinnedRank ?? null,
+        manualScoreOverride: entry.manualScoreOverride ?? null,
+      },
+      after: {
+        pinnedRank: clearOverrides ? null : setPatch.pinnedRank ?? null,
+        manualScoreOverride: clearOverrides ? null : setPatch.manualScoreOverride ?? null,
+        recalc,
+      },
+    });
+
+    revalidatePath(`/admin/contests/${entry.contestId.toString()}`);
+    revalidatePath(`/leaderboard/${entry.contestId.toString()}`);
+    revalidatePath(`/match/${entry.matchId.toString()}`);
+    revalidatePath("/admin/leaderboards");
+    return {
+      ok: true,
+      message: clearOverrides
+        ? "Cleared entry score & rank overrides and restored natural leaderboard!"
+        : `Applied entry override${setPatch.pinnedRank ? ` (Pinned Rank #${setPatch.pinnedRank})` : ""}${
+            setPatch.manualScoreOverride !== undefined ? ` (${setPatch.manualScoreOverride} pts)` : ""
+          } & updated live leaderboard!`,
+    };
+  } catch (err) {
+    return { ok: false, error: err?.message || "Failed to override contest entry rank/score." };
   }
 }
 

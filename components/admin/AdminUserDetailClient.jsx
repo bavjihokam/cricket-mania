@@ -11,6 +11,7 @@ import {
   adminPrecisionWalletAction,
   adminDeleteUserAction,
   adminRefundSingleEntryAction,
+  adminEditUserFantasyTeamAction,
 } from "@/app/actions/admin-deep";
 import { useUIStore } from "@/stores/useUIStore";
 import {
@@ -25,6 +26,8 @@ import {
   Snowflake,
   RotateCcw,
   Save,
+  Pencil,
+  X,
 } from "lucide-react";
 
 export default function AdminUserDetailClient({
@@ -66,6 +69,7 @@ export default function AdminUserDetailClient({
 
   const [pwForm, setPwForm] = useState({ newPassword: "", reason: "" });
   const [deleteForm, setDeleteForm] = useState({ confirmUsername: "", reason: "" });
+  const [teamModal, setTeamModal] = useState(null);
 
   async function saveProfile(e) {
     e.preventDefault();
@@ -147,6 +151,32 @@ export default function AdminUserDetailClient({
       const res = await adminRefundSingleEntryAction({ entryId, reason });
       addToast(res.ok ? res.message : res.error, res.ok ? "success" : "error");
       if (res.ok) router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveTeamEdit(e) {
+    e.preventDefault();
+    if (!teamModal) return;
+    setBusy(true);
+    try {
+      const res = await adminEditUserFantasyTeamAction({
+        fantasyTeamId: teamModal._id,
+        teamName: teamModal.teamName,
+        playerIds: teamModal.playerIds || [],
+        captainId: teamModal.captainId,
+        viceCaptainId: teamModal.viceCaptainId,
+        manualScoreOverride:
+          teamModal.manualScoreOverride === "" ? "" : Number(teamModal.manualScoreOverride),
+        clearScoreOverride: Boolean(teamModal.clearScoreOverride),
+        reason: teamModal.reason,
+      });
+      addToast(res.ok ? res.message : res.error, res.ok ? "success" : "error");
+      if (res.ok) {
+        setTeamModal(null);
+        router.refresh();
+      }
     } finally {
       setBusy(false);
     }
@@ -492,9 +522,35 @@ export default function AdminUserDetailClient({
           ) : (
             teams.map((t) => (
               <div key={t._id} className="cm-card p-4 space-y-2 text-xs">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <p className="font-black text-[#071B2D]">{t.teamName} • {t.matchLabel}</p>
-                  <span className="font-black text-[#009656]">{t.totalPoints || 0} pts</span>
+                  <span className="flex items-center gap-2">
+                    <span className="font-black text-[#009656]">{t.totalPoints || 0} pts</span>
+                    {isSuper && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          setTeamModal({
+                            _id: t._id,
+                            teamName: t.teamName || "",
+                            playerIds: t.playerIds || [],
+                            playerNames: t.playerNames || [],
+                            captainId: t.captainId || "",
+                            viceCaptainId: t.viceCaptainId || "",
+                            manualScoreOverride:
+                              typeof t.manualScoreOverride === "number" ? String(t.manualScoreOverride) : "",
+                            clearScoreOverride: false,
+                            reason: "",
+                          })
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 px-2 py-1 text-[10px] font-bold"
+                        title="Edit team name, C/VC and score override"
+                      >
+                        <Pencil className="h-3 w-3" /> Edit XI
+                      </button>
+                    )}
+                  </span>
                 </div>
                 <p className="text-[11px] text-slate-600">
                   <strong>C (2x):</strong> {t.captainName} • <strong>VC (1.5x):</strong> {t.viceCaptainName} •{" "}
@@ -622,6 +678,64 @@ export default function AdminUserDetailClient({
               ))
             )}
           </div>
+        </div>
+      )}
+
+      {teamModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <form onSubmit={saveTeamEdit} className="bg-white rounded-2xl max-w-lg w-full p-5 space-y-3.5 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black text-[#071B2D]">Edit User Fantasy XI</h3>
+              <button type="button" onClick={() => setTeamModal(null)}><X className="h-4 w-4" /></button>
+            </div>
+            <div>
+              <label className="cm-label">Team Name</label>
+              <input required maxLength={40} value={teamModal.teamName} onChange={(e) => setTeamModal({ ...teamModal, teamName: e.target.value })} className="cm-input text-xs" />
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="cm-label">Captain (2x)</label>
+                <select value={teamModal.captainId} onChange={(e) => setTeamModal({ ...teamModal, captainId: e.target.value })} className="cm-input text-xs">
+                  {(teamModal.playerIds || []).map((pid, i) => (
+                    <option key={pid} value={pid}>{teamModal.playerNames?.[i] || pid}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="cm-label">Vice-Captain (1.5x)</label>
+                <select value={teamModal.viceCaptainId} onChange={(e) => setTeamModal({ ...teamModal, viceCaptainId: e.target.value })} className="cm-input text-xs">
+                  {(teamModal.playerIds || []).map((pid, i) => (
+                    <option key={pid} value={pid}>{teamModal.playerNames?.[i] || pid}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {(teamModal.playerNames || []).map((n, i) => (
+                <span key={i} className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-[#071B2D]">{n}</span>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 items-end">
+              <div>
+                <label className="cm-label">Manual score override (blank = natural)</label>
+                <input type="number" step="0.5" min={-500} max={10000} value={teamModal.manualScoreOverride} onChange={(e) => setTeamModal({ ...teamModal, manualScoreOverride: e.target.value, clearScoreOverride: false })} className="cm-input text-xs" placeholder="Natural" />
+              </div>
+              <label className="flex items-center gap-1.5 pb-2 text-[11px] font-bold text-slate-600">
+                <input type="checkbox" checked={Boolean(teamModal.clearScoreOverride)} onChange={(e) => setTeamModal({ ...teamModal, clearScoreOverride: e.target.checked })} className="accent-[#E11D48]" />
+                Clear score override
+              </label>
+            </div>
+            <div>
+              <label className="cm-label">Mandatory Audit Reason (min 5 chars)</label>
+              <input required minLength={5} value={teamModal.reason} onChange={(e) => setTeamModal({ ...teamModal, reason: e.target.value })} placeholder="e.g., Official points correction for this XI" className="cm-input text-xs" />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setTeamModal(null)} className="cm-btn-outline text-xs">Cancel</button>
+              <button type="submit" disabled={busy} className="cm-btn-primary text-xs">
+                {busy && <Loader2 className="h-4 w-4 animate-spin" />} Save XI &amp; Recalculate
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

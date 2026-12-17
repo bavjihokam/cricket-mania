@@ -13,9 +13,11 @@ import {
   adminDeleteMatchAction,
   adminUpdateLiveCommentaryAction,
   adminOverridePlayerPointsAction,
+  adminToggleMatchSyncLockAction,
+  adminClearPlayerPointsOverrideAction,
 } from "@/app/actions/admin-deep";
 import { useUIStore } from "@/stores/useUIStore";
-import { Plus, Loader2, Radio, Users, X, Upload, Sliders, Zap, Trash2 } from "lucide-react";
+import { Plus, Loader2, Radio, Users, X, Upload, Sliders, Zap, Trash2, Lock, LockOpen } from "lucide-react";
 
 export default function AdminMatchesClient({ adminRole = "ADMIN", matches, tournaments, teams, players, playingXIs }) {
   const router = useRouter();
@@ -74,6 +76,7 @@ export default function AdminMatchesClient({ adminRole = "ADMIN", matches, tourn
         matchId: ptsModal.match._id,
         playerId: ptsModal.playerId,
         manualPoints: Number(ptsModal.manualPoints),
+        silent: Boolean(ptsModal.silent),
         reason: ptsModal.reason,
       });
       addToast(res.ok ? res.message : res.error, res.ok ? "success" : "error");
@@ -81,6 +84,45 @@ export default function AdminMatchesClient({ adminRole = "ADMIN", matches, tourn
         setPtsModal(null);
         router.refresh();
       }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function clearPointsOverride(e) {
+    e.preventDefault();
+    if (!ptsModal) return;
+    setBusy(true);
+    try {
+      const res = await adminClearPlayerPointsOverrideAction({
+        matchId: ptsModal.match._id,
+        playerId: ptsModal.playerId,
+        reason: ptsModal.reason || "Cleared manual override to restore automatic scoring",
+      });
+      addToast(res.ok ? res.message : res.error, res.ok ? "success" : "error");
+      if (res.ok) {
+        setPtsModal(null);
+        router.refresh();
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleSyncLock(m) {
+    const reason = window.prompt(
+      `AUDIT REASON to ${m.manualSyncLocked ? "unlock" : "lock"} official API sync for "${m.team1Short} vs ${m.team2Short}":`
+    );
+    if (!reason || reason.trim().length < 5) return;
+    setBusy(true);
+    try {
+      const res = await adminToggleMatchSyncLockAction({
+        matchId: m._id,
+        locked: !m.manualSyncLocked,
+        reason,
+      });
+      addToast(res.ok ? res.message : res.error, res.ok ? "success" : "error");
+      if (res.ok) router.refresh();
     } finally {
       setBusy(false);
     }
@@ -407,6 +449,9 @@ export default function AdminMatchesClient({ adminRole = "ADMIN", matches, tourn
                     <p className="text-[10px] text-slate-400 truncate max-w-[200px]">
                       {m.liveScore?.summary}
                     </p>
+                    {m.manualSyncLocked && (
+                      <p className="text-[10px] font-black text-rose-600">MANUAL SYNC LOCK</p>
+                    )}
                   </td>
                   <td className="px-3 py-3 font-bold">
                     {m.isPublished ? (
@@ -416,6 +461,22 @@ export default function AdminMatchesClient({ adminRole = "ADMIN", matches, tourn
                     )}
                   </td>
                   <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap">
+                    {isSuper && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => toggleSyncLock(m)}
+                        className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-bold ${
+                          m.manualSyncLocked
+                            ? "bg-rose-50 text-rose-700 hover:bg-rose-100"
+                            : "bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+                        }`}
+                        title="Protect manually edited score/status from the official sports API"
+                      >
+                        {m.manualSyncLocked ? <LockOpen className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
+                        {m.manualSyncLocked ? "Unlock" : "Lock Sync"}
+                      </button>
+                    )}
                     <button
                       onClick={() =>
                         setDeepEditModal({
@@ -431,6 +492,7 @@ export default function AdminMatchesClient({ adminRole = "ADMIN", matches, tourn
                           isFeatured: Boolean(m.isFeatured),
                           isPublished: m.isPublished !== false,
                           isDemoData: Boolean(m.isDemoData),
+                          manualSyncLocked: Boolean(m.manualSyncLocked),
                           venueStats: {
                             avg1stInnings: m.venueStats?.avg1stInnings ?? 172,
                             avg2ndInnings: m.venueStats?.avg2ndInnings ?? 158,
@@ -486,6 +548,7 @@ export default function AdminMatchesClient({ adminRole = "ADMIN", matches, tourn
                             players: matchPlayers,
                             playerId: matchPlayers[0]?._id || "",
                             manualPoints: 50,
+                            silent: true,
                             reason: "",
                           })
                         }
@@ -755,6 +818,10 @@ export default function AdminMatchesClient({ adminRole = "ADMIN", matches, tourn
                 <input type="checkbox" checked={deepEditModal.isDemoData} onChange={(e) => setDeepEditModal({ ...deepEditModal, isDemoData: e.target.checked })} className="accent-[#00B86B]" />
                 Sample/Demo Flag
               </label>
+              <label className="flex items-center gap-1.5">
+                <input type="checkbox" checked={Boolean(deepEditModal.manualSyncLocked)} onChange={(e) => setDeepEditModal({ ...deepEditModal, manualSyncLocked: e.target.checked })} className="accent-[#E11D48]" />
+                Lock Official API Sync (protect manual score/status)
+              </label>
             </div>
             <div>
               <label className="cm-label">Mandatory Audit Reason</label>
@@ -795,12 +862,19 @@ export default function AdminMatchesClient({ adminRole = "ADMIN", matches, tourn
               <label className="cm-label">Exact Fantasy Points</label>
               <input type="number" step="0.5" min={-100} max={1000} required value={ptsModal.manualPoints} onChange={(e) => setPtsModal({ ...ptsModal, manualPoints: e.target.value })} className="cm-input text-xs" />
             </div>
+            <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600">
+              <input type="checkbox" checked={ptsModal.silent !== false} onChange={(e) => setPtsModal({ ...ptsModal, silent: e.target.checked })} className="accent-[#00B86B]" />
+              Silent override (hide the "Admin Manual Override" line from the public scorecard)
+            </label>
             <div>
               <label className="cm-label">Mandatory Audit Reason (min 5 chars)</label>
               <input required minLength={5} value={ptsModal.reason} onChange={(e) => setPtsModal({ ...ptsModal, reason: e.target.value })} placeholder="e.g., Official BCCI run-out credit correction" className="cm-input text-xs" />
             </div>
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setPtsModal(null)} className="cm-btn-outline text-xs">Cancel</button>
+              <button type="button" disabled={busy} onClick={clearPointsOverride} className="rounded-lg bg-rose-50 text-rose-700 px-3 py-2 text-xs font-bold hover:bg-rose-100">
+                Clear Override
+              </button>
               <button type="submit" disabled={busy} className="cm-btn-primary text-xs">
                 {busy && <Loader2 className="h-4 w-4 animate-spin" />} Override &amp; Recalculate
               </button>
