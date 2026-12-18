@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSocket } from "@/hooks/useSocket";
 import PlayerAvatar from "@/components/common/PlayerAvatar";
@@ -124,6 +124,17 @@ export default function LeaderboardClient({
       }
     },
   });
+
+  // Vercel serverless par Socket.IO available nahi hai — tab yahi polling
+  // leaderboard ko live rakhti hai. Socket connected hote hi band ho jati hai.
+  useEffect(() => {
+    if (connected) return;
+    const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      fetchPage(pagination.page);
+    }, 15000);
+    return () => clearInterval(timer);
+  }, [connected, fetchPage, pagination.page]);
 
   async function inspectTeam(row) {
     setInspectLoading(true);

@@ -2,7 +2,7 @@
 
 Cricket Mania is a full-stack, mobile-first Fantasy Cricket platform built exclusively with **JavaScript** (zero TypeScript), **Next.js App Router**, **Tailwind CSS**, **MongoDB Native Driver (`MongoClient`)**, **Firebase Authentication + Firebase Admin SDK**, **Socket.IO**, **Zustand**, **Zod**, and **Recharts**.
 
-> **Virtual Coins Only Policy:** All contests use non-redeemable virtual **Mania Coins (MC)**. Real-money deposits, betting, cash prizes, and withdrawals are strictly excluded by design.
+> **Wallet Policy:** Contests are played with a server-audited **INR (₹) wallet**. Deposits are manual UPI QR + UTR submission approved by an admin (no automated payment gateway or gambling integration). Withdrawals require KYC review, and prize/winning records carry TDS reporting. Bonus/DreamCoins are non-redeemable promotional balances.
 
 ---
 
