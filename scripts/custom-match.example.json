@@ -1,0 +1,100 @@
+{
+  "tournament": {
+    "name": "My Custom Cup 2026",
+    "shortName": "MCC",
+    "format": "T20",
+    "season": "2026"
+  },
+  "teams": [
+    {
+      "name": "Mumbai Titans",
+      "shortName": "MIT",
+      "primaryColor": "#071B2D",
+      "secondaryColor": "#00D97E"
+    },
+    {
+      "name": "Delhi Chargers",
+      "shortName": "DEC",
+      "primaryColor": "#1E3A8A",
+      "secondaryColor": "#FFB020"
+    }
+  ],
+  "match": {
+    "customKey": "MCC-MIT-DEC-2026-12-20",
+    "title": "Mumbai Titans vs Delhi Chargers — My Custom Cup",
+    "format": "T20",
+    "status": "LIVE",
+    "startTime": "2026-12-20T14:00:00Z",
+    "venue": "My Custom Stadium",
+    "pitchReport": "Flat batting pitch, short boundaries.",
+    "isFeatured": true,
+    "isPublished": true,
+    "isDemoData": true,
+    "manualSyncLocked": true
+  },
+  "players": {
+    "MIT": [
+      { "name": "Aarav Sharma", "category": "BAT", "credits": 9.5 },
+      { "name": "Vivaan Mehta", "category": "WK", "credits": 9.0 },
+      { "name": "Kabir Shah", "category": "AR", "credits": 8.5 },
+      { "name": "Rohan Patil", "category": "BOWL", "credits": 8.0 }
+    ],
+    "DEC": [
+      { "name": "Ayaan Verma", "category": "BAT", "credits": 9.5 },
+      { "name": "Ishaan Gupta", "category": "WK", "credits": 9.0 },
+      { "name": "Rehan Khan", "category": "AR", "credits": 8.5 },
+      { "name": "Dev Malhotra", "category": "BOWL", "credits": 8.0 }
+    ]
+  },
+  "playingXI": {
+    "MIT": ["Aarav Sharma", "Vivaan Mehta", "Kabir Shah", "Rohan Patil"],
+    "DEC": ["Ayaan Verma", "Ishaan Gupta", "Rehan Khan", "Dev Malhotra"]
+  },
+  "events": [
+    {
+      "playerName": "Aarav Sharma",
+      "eventType": "FULL_PERFORMANCE",
+      "runs": 84,
+      "ballsFaced": 52,
+      "fours": 8,
+      "sixes": 4,
+      "isOut": true,
+      "inPlayingXI": true,
+      "reason": "Custom scorecard import"
+    },
+    {
+      "playerName": "Rohan Patil",
+      "eventType": "FULL_PERFORMANCE",
+      "runs": 12,
+      "ballsFaced": 8,
+      "oversBowled": 4,
+      "maidens": 1,
+      "runsConceded": 28,
+      "wickets": 3,
+      "lbwBowled": 1,
+      "dotBalls": 14,
+      "isOut": false,
+      "inPlayingXI": true,
+      "reason": "Custom scorecard import"
+    },
+    {
+      "playerName": "Ayaan Verma",
+      "eventType": "FULL_PERFORMANCE",
+      "runs": 41,
+      "ballsFaced": 30,
+      "fours": 5,
+      "sixes": 1,
+      "isOut": false,
+      "inPlayingXI": true,
+      "reason": "Custom scorecard import"
+    },
+    {
+      "playerName": "Dev Malhotra",
+      "eventType": "FIELDING_STATS",
+      "catches": 2,
+      "runOutDirect": 1,
+      "inPlayingXI": true,
+      "reason": "Custom fielding import"
+    }
+  ]
+}

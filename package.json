@@ -10,6 +10,7 @@
     "build": "next build --webpack",
     "start": "NODE_ENV=production node server.js",
     "db:setup": "node scripts/setup-db.js",
+    "import:match": "node scripts/import-custom-match.js",
     "db:seed": "node scripts/seed.js",
     "sync:photos": "node scripts/sync-player-photos.js",
     "refresh:demo": "node scripts/refresh-demo-schedule.js",
