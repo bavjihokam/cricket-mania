@@ -7,6 +7,7 @@ import { assertServerActionUser } from "@/lib/auth";
 import { fantasyTeamSchema } from "@/lib/validations/schemas";
 import { validateFantasyTeamComposition } from "@/models/index";
 import { getAppSettings, isMatchDeadlinePassed } from "@/lib/utils/helpers";
+import { joinContestAction } from "@/app/actions/contests";
 
 export async function saveFantasyTeamAction(payload) {
   try {
@@ -150,13 +151,32 @@ export async function saveFantasyTeamAction(payload) {
       { $inc: { "stats.teamsCreated": 1 }, $set: { updatedAt: now } }
     );
 
+    // Dream11 one-tap flow: save the XI then join the contest automatically.
+    // If the join fails (full contest, low balance, deadline), the team is still
+    // saved and the client falls back to the manual join dialog with the error.
+    const autoJoinContestId = String(payload?.autoJoinContestId || "").trim();
+    let autoJoin = null;
+    if (autoJoinContestId) {
+      const joinRes = await joinContestAction({
+        contestId: autoJoinContestId,
+        fantasyTeamId: ins.insertedId.toString(),
+      });
+      autoJoin = {
+        ok: Boolean(joinRes?.ok),
+        error: joinRes?.ok ? null : joinRes?.error || "Could not auto-join this contest.",
+      };
+    }
+
     revalidatePath(`/match/${mid.toString()}`);
     revalidatePath("/my-teams");
     revalidatePath(`/contests/${mid.toString()}`);
     return {
       ok: true,
       teamId: ins.insertedId.toString(),
-      message: "Fantasy team saved! Now join a contest.",
+      autoJoin,
+      message: autoJoin?.ok
+        ? "Fantasy team saved and contest joined!"
+        : "Fantasy team saved! Now join a contest.",
     };
   } catch (err) {
     return { ok: false, error: err?.message || "Failed to save fantasy team." };

@@ -52,6 +52,7 @@ export default function TeamBuilderClient({
   const store = useTeamBuilderStore();
 
   const [saving, setSaving] = useState(false);
+  const [fixBackupIds, setFixBackupIds] = useState(existingTeam?.backupIds || []);
   const [serverError, setServerError] = useState("");
   const [detailPlayer, setDetailPlayer] = useState(null);
   const [aiModalOpen, setAiModalOpen] = useState(false);
@@ -362,6 +363,76 @@ export default function TeamBuilderClient({
     );
   }
 
+  // Dream11 "1-Tap Fix": replace every non-playing player with an available
+  // Playing XI player (priority backups first), keeping category/credit rules.
+  function handleFixUnannounced() {
+    if (unannouncedSelected.length === 0) return;
+    const playing = (players || []).filter((p) => p.inPlayingXI || p.isImpactPlayer);
+    const nextSelected = [...store.selectedIds];
+    const nextBackups = [...fixBackupIds];
+    const changes = [];
+    let nextCaptain = store.captainId;
+    let nextVC = store.viceCaptainId;
+    let credits = nextSelected.reduce((sum, id) => sum + Number(playerById.get(id)?.credits || 0), 0);
+
+    for (const out of unannouncedSelected) {
+      const outId = String(out._id);
+      const idx = nextSelected.findIndex((id) => String(id) === outId);
+      if (idx < 0) continue;
+
+      const catMax = teamRules?.categories?.[out.category]?.max ?? 11;
+      const catCount = nextSelected.filter((id) => String(id) !== outId && playerById.get(id)?.category === out.category).length;
+
+      const pool = [
+        ...nextBackups.map((id) => playerById.get(id)).filter(Boolean),
+        ...playing.filter((p) => p.category === out.category),
+        ...playing,
+      ];
+      const candidate = pool.find((p) => {
+        const pid = String(p._id);
+        if (nextSelected.some((id) => String(id) === pid)) return false;
+        if (!(p.inPlayingXI || p.isImpactPlayer)) return false;
+        if (catCount >= catMax && p.category === out.category) return false;
+        return credits - Number(out.credits || 0) + Number(p.credits || 0) <= Number(teamRules?.totalCredits || 100);
+      });
+      if (!candidate) continue;
+
+      const inId = String(candidate._id);
+      nextSelected[idx] = candidate._id;
+      credits = credits - Number(out.credits || 0) + Number(candidate.credits || 0);
+      if (String(nextCaptain) === outId) nextCaptain = candidate._id;
+      if (String(nextVC) === outId) nextVC = candidate._id;
+      const bIdx = nextBackups.findIndex((id) => String(id) === inId);
+      if (bIdx >= 0) nextBackups.splice(bIdx, 1);
+      changes.push(`${out.shortName || out.name} → ${candidate.shortName || candidate.name}`);
+    }
+
+    if (changes.length === 0) {
+      addToast(
+        tx("No eligible Playing XI replacement available.", "प्लेइंग XI में कोई उपयुक्त विकल्प नहीं मिला।"),
+        "error"
+      );
+      return;
+    }
+
+    store.initBuilder({
+      matchId: match._id,
+      editingTeamId: existingTeam?._id || null,
+      teamName: store.teamName,
+      selectedIds: nextSelected,
+      captainId: nextCaptain,
+      viceCaptainId: nextVC,
+    });
+    setFixBackupIds(nextBackups.filter((id) => !nextSelected.some((s) => String(s) === String(id))));
+    addToast(
+      tx(
+        `Fixed ${changes.length} player(s): ${changes.join(", ")}. Review and save your XI.`,
+        `${changes.length} खिलाड़ी बदल दिए गए: ${changes.join(", ")}। XI देख कर सेव करें।`
+      ),
+      "success"
+    );
+  }
+
   async function handleSaveTeam() {
     setServerError("");
     if (!fullValidation.valid) {
@@ -401,25 +472,38 @@ export default function TeamBuilderClient({
         playerIds: store.selectedIds,
         captainId: store.captainId,
         viceCaptainId: store.viceCaptainId,
-        backupIds: existingTeam?.backupIds || [],
+        backupIds: fixBackupIds,
+        autoJoinContestId: autoJoinContest?._id || "",
       });
       if (!res.ok) {
         setServerError(res.error || tx("Unable to save team.", "टीम सेव नहीं हो सकी।"));
         addToast(res.error || tx("Team save failed", "टीम सेव करने में त्रुटि"), "error");
         return;
       }
-      addToast(
-        isHi
-          ? store.editingTeamId
-            ? "फ़ैंटेसी टीम अपडेट हो गई!"
-            : "फ़ैंटेसी टीम सेव हो गई! अब कॉन्टेस्ट जॉइन करें।"
-          : res.message || "Fantasy team saved!",
-        "success"
-      );
-      if (autoJoinContest?._id) {
-        router.push(`/match/${match._id}?autoJoinContestId=${autoJoinContest._id}`);
-      } else {
+      if (res.autoJoin?.ok) {
+        addToast(
+          isHi
+            ? `टीम सेव हो गई और “${autoJoinContest?.name || "कॉन्टेस्ट"}” में जॉइन भी हो गया!`
+            : `Team saved and joined “${autoJoinContest?.name || "contest"}”!`,
+          "success"
+        );
         router.push(`/match/${match._id}?tab=contests`);
+      } else {
+        if (res.autoJoin?.error) addToast(res.autoJoin.error, "error");
+        else
+          addToast(
+            isHi
+              ? store.editingTeamId
+                ? "फ़ैंटेसी टीम अपडेट हो गई!"
+                : "फ़ैंटेसी टीम सेव हो गई! अब कॉन्टेस्ट जॉइन करें।"
+              : res.message || "Fantasy team saved!",
+            "success"
+          );
+        if (autoJoinContest?._id) {
+          router.push(`/match/${match._id}?autoJoinContestId=${autoJoinContest._id}`);
+        } else {
+          router.push(`/match/${match._id}?tab=contests`);
+        }
       }
       router.refresh();
     } finally {
@@ -675,8 +759,8 @@ export default function TeamBuilderClient({
             <div className="rounded-xl bg-emerald-500/20 border border-emerald-400/40 px-3 py-1.5 text-[11px] font-bold text-[#00D97E] flex items-center justify-between gap-2">
               <span className="truncate">
                 {tx(
-                  `⚡ Auto-Join Active: Saving XI will open join for “${autoJoinContest.name}” (₹${autoJoinContest.entryCoins})`,
-                  `⚡ ऑटो-जॉइन चालू: XI सेव करते ही “${autoJoinContest.name}” (₹${autoJoinContest.entryCoins}) में जुड़ने का विकल्प खुलेगा`
+                  `⚡ Auto-Join Active: Saving XI will join “${autoJoinContest.name}” (₹${autoJoinContest.entryCoins}) automatically`,
+                  `⚡ ऑटो-जॉइन चालू: XI सेव करते ही “${autoJoinContest.name}” (₹${autoJoinContest.entryCoins}) में अपने आप जुड़ जाएगी`
                 )}
               </span>
             </div>
@@ -691,10 +775,10 @@ export default function TeamBuilderClient({
               </span>
               <button
                 type="button"
-                onClick={handleRemoveUnannounced}
+                onClick={handleFixUnannounced}
                 className="rounded-lg bg-rose-500 hover:bg-rose-600 text-white px-2.5 py-1 text-[10px] font-black"
               >
-                {tx("1-Tap Remove Non-Playing", "1-टैप में हटाएं")}
+                {tx("1-Tap Fix (Replace)", "1-टैप में बदलें")}
               </button>
             </div>
           )}

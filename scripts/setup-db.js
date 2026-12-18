@@ -39,6 +39,7 @@ const ALL_COLLECTIONS = [
   "contestEntries",
   "matchEvents",
   "playerPoints",
+  "secondInningsPlayerPoints",
   "leaderboards",
   "virtualWallets",
   "virtualTransactions",
@@ -201,6 +202,10 @@ async function run() {
     db.collection("matchEvents").createIndex({ matchId: 1, playerId: 1 }),
 
     db.collection("playerPoints").createIndex({ matchId: 1, playerId: 1 }, { unique: true }),
+    db.collection("secondInningsPlayerPoints").createIndex(
+      { matchId: 1, playerId: 1, inningsMode: 1 },
+      { unique: true }
+    ),
     db.collection("playerPoints").createIndex({ matchId: 1, totalPoints: -1 }),
 
     db.collection("leaderboards").createIndex({ contestId: 1, entryId: 1 }, { unique: true }),

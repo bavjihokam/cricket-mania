@@ -644,6 +644,7 @@ export async function adminDeleteMatchAction({ matchId, force = false, reason })
       db.collection(COLLECTIONS.PLAYING_XIS).deleteMany({ matchId: mid }),
       db.collection(COLLECTIONS.MATCH_EVENTS).deleteMany({ matchId: mid }),
       db.collection(COLLECTIONS.PLAYER_POINTS).deleteMany({ matchId: mid }),
+      db.collection(COLLECTIONS.SECOND_INNINGS_PLAYER_POINTS).deleteMany({ matchId: mid }),
       db.collection(COLLECTIONS.LEADERBOARDS).deleteMany({ matchId: mid }),
     ]);
 

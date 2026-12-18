@@ -59,6 +59,9 @@ async function run() {
     report.deletedPlayerPoints = (
       await db.collection("playerPoints").deleteMany({ matchId: { $in: demoMatchIds } })
     ).deletedCount;
+    report.deletedSecondInningsPlayerPoints = (
+      await db.collection("secondInningsPlayerPoints").deleteMany({ matchId: { $in: demoMatchIds } })
+    ).deletedCount;
     report.deletedLeaderboards = (
       await db.collection("leaderboards").deleteMany({ matchId: { $in: demoMatchIds } })
     ).deletedCount;
