@@ -71,6 +71,14 @@ export default function MatchDetailClient({
     dreamTeam,
   } = bundle;
 
+  // 2nd-innings contests must show points earned only in the 2nd innings.
+  function pointsOf(p) {
+    if (inningsFilter === "SECOND_INNINGS" && p.secondInningsMatchPoints !== undefined) {
+      return Number(p.secondInningsMatchPoints || 0);
+    }
+    return Number(p.matchPoints || 0);
+  }
+
   const [tab, setTab] = useState(initialTab);
   const [liveMatch, setLiveMatch] = useState(match);
   const [joiningContest, setJoiningContest] = useState(null);
@@ -184,10 +192,11 @@ export default function MatchDetailClient({
   const livePointsTicker = useMemo(
     () =>
       [...(players || [])]
-        .filter((p) => Number(p.matchPoints || 0) > 0)
-        .sort((a, b) => (b.matchPoints || 0) - (a.matchPoints || 0))
+        .filter((p) => pointsOf(p) > 0)
+        .sort((a, b) => pointsOf(b) - pointsOf(a))
         .slice(0, 6),
-    [players]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [players, inningsFilter]
   );
 
   async function handleInviteLookup(e) {
@@ -462,7 +471,7 @@ export default function MatchDetailClient({
                 key={p._id}
                 className="shrink-0 rounded-lg bg-white/10 border border-white/10 px-2.5 py-1 text-[11px] font-bold text-white"
               >
-                {p.shortName} <strong className="text-[#00D97E]">+{p.matchPoints}</strong>
+                {p.shortName} <strong className="text-[#00D97E]">+{pointsOf(p)}</strong>
               </span>
             ))}
           </div>
@@ -1528,12 +1537,16 @@ export default function MatchDetailClient({
                   <th className="px-2 py-3 text-center">{tx("Sel %", "चयन %")}</th>
                   <th className="px-2 py-3 text-center">{tx("% C", "% कप्तान")}</th>
                   <th className="px-2 py-3 text-center">{tx("% VC", "% उपकप्तान")}</th>
-                  <th className="px-4 py-3 text-right">{tx("Match Pts", "मैच पॉइंट्स")}</th>
+                  <th className="px-4 py-3 text-right">
+                    {inningsFilter === "SECOND_INNINGS"
+                      ? tx("2nd Inn Pts", "दूसरी पारी के पॉइंट्स")
+                      : tx("Match Pts", "मैच पॉइंट्स")}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {[...(players || [])]
-                  .sort((a, b) => (b.matchPoints || 0) - (a.matchPoints || 0) || (b.selectionPercent || 0) - (a.selectionPercent || 0))
+                  .sort((a, b) => pointsOf(b) - pointsOf(a) || (b.selectionPercent || 0) - (a.selectionPercent || 0))
                   .map((p) => (
                     <tr key={p._id} className="hover:bg-slate-50">
                       <td className="px-4 py-2.5">
@@ -1557,7 +1570,7 @@ export default function MatchDetailClient({
                       <td className="px-2 py-2.5 text-center font-bold text-amber-700">{p.captainPercent}%</td>
                       <td className="px-2 py-2.5 text-center font-bold text-slate-600">{p.viceCaptainPercent}%</td>
                       <td className="px-4 py-2.5 text-right font-black text-[#009656] tabular-nums">
-                        {p.matchPoints || 0}
+                        {pointsOf(p)}
                       </td>
                     </tr>
                   ))}
@@ -1667,7 +1680,7 @@ export default function MatchDetailClient({
                     {onlyA.map((p) => (
                       <div key={p._id} className="flex items-center justify-between text-[11px]">
                         <span className="font-bold text-[#071B2D] truncate">{p.shortName}</span>
-                        <span className="font-black text-[#009656]">{p.matchPoints || p.credits}</span>
+                        <span className="font-black text-[#009656]">{pointsOf(p) || p.credits}</span>
                       </div>
                     ))}
                   </div>
@@ -1678,7 +1691,7 @@ export default function MatchDetailClient({
                     {onlyB.map((p) => (
                       <div key={p._id} className="flex items-center justify-between text-[11px]">
                         <span className="font-bold text-[#071B2D] truncate">{p.shortName}</span>
-                        <span className="font-black text-sky-700">{p.matchPoints || p.credits}</span>
+                        <span className="font-black text-sky-700">{pointsOf(p) || p.credits}</span>
                       </div>
                     ))}
                   </div>
