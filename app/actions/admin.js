@@ -16,6 +16,7 @@ import { buildPrizeDistribution, getPrizeForRank } from "@/models/index";
 import { creditVirtualCoins, debitVirtualCoins } from "@/lib/wallet/ledger";
 import { recalculateMatchScores } from "@/lib/scoring/recalculator";
 import { syncMatchesFromSportsApi } from "@/lib/sports/matches";
+import { fetchMatchSquadFromSportsApi } from "@/lib/sports/players";
 import { runAutoLifecycleTasks } from "@/lib/scoring/auto-settle";
 import { logAuditEvent } from "@/lib/utils/audit";
 import { emitMatchUpdate, emitUserNotification } from "@/lib/realtime/emitter";
@@ -1436,6 +1437,96 @@ export async function adminSimulateNextOverAction({ matchId }) {
     };
   } catch (err) {
     return { ok: false, error: err?.message || "Failed to simulate over." };
+  }
+}
+
+/**
+ * On-demand squad fetch for an official match. The free API tier often reports
+ * `hasSquad: false`, so the nightly sync never imports its players. An admin can
+ * try the squad endpoint manually — this costs one API hit, only when clicked.
+ */
+export async function adminFetchMatchSquadAction({ matchId }) {
+  try {
+    const admin = await assertServerActionAdmin(PERMISSIONS.PLAYERS_MANAGE);
+    const mid = toObjectId(matchId);
+    if (!mid) return { ok: false, error: "Invalid match ID." };
+
+    const db = await getDb();
+    const match = await db.collection(COLLECTIONS.MATCHES).findOne({ _id: mid });
+    if (!match) return { ok: false, error: "Match not found." };
+    if (!match.externalId) {
+      return { ok: false, error: "This match has no official API ID. Use Bulk Import Squad instead." };
+    }
+
+    const res = await fetchMatchSquadFromSportsApi(match.externalId);
+    if (!res.ok || !Array.isArray(res.players) || res.players.length === 0) {
+      return {
+        ok: false,
+        error: res.error || "Squad not available from the sports provider for this match yet.",
+      };
+    }
+
+    const [t1, t2] = await Promise.all([
+      db.collection(COLLECTIONS.REAL_TEAMS).findOne({ _id: match.team1Id }),
+      db.collection(COLLECTIONS.REAL_TEAMS).findOne({ _id: match.team2Id }),
+    ]);
+    const now = new Date();
+    let created = 0;
+    let updated = 0;
+
+    for (const p of res.players) {
+      const teamLabel = String(p.teamName || "").toLowerCase();
+      const target =
+        teamLabel.includes(String(t1?.shortName || "").toLowerCase()) ||
+        teamLabel.includes(String(t1?.name || "").toLowerCase())
+          ? t1
+          : t2;
+      if (!target) continue;
+      const filter = { name: p.name, realTeamId: target._id };
+      const existing = await db.collection(COLLECTIONS.PLAYERS).findOne(filter);
+      await db.collection(COLLECTIONS.PLAYERS).updateOne(
+        filter,
+        {
+          $setOnInsert: {
+            externalId: p.externalId || "",
+            name: p.name,
+            shortName: p.shortName,
+            realTeamId: target._id,
+            teamShortName: target.shortName,
+            category: p.category,
+            credits: p.credits,
+            isAvailable: true,
+            createdAt: now,
+          },
+        },
+        { upsert: true }
+      );
+      if (existing) updated++;
+      else created++;
+    }
+
+    await logAuditEvent({
+      actorId: admin._id,
+      actorUsername: admin.username,
+      actorRole: admin.role,
+      action: "MATCH_SQUAD_FETCHED",
+      entityType: "match",
+      entityId: mid.toString(),
+      reason: `On-demand squad fetch from official sports API (${created} new, ${updated} existing)`,
+      metadata: { created, updated },
+    });
+
+    revalidatePath("/admin/matches");
+    revalidatePath(`/match/${mid.toString()}`);
+    revalidatePath(`/create-team/${mid.toString()}`);
+    return {
+      ok: created + updated > 0,
+      message: `Squad synced: ${created} new player(s), ${updated} already existed.`,
+      created,
+      updated,
+    };
+  } catch (err) {
+    return { ok: false, error: err?.message || "Failed to fetch match squad." };
   }
 }
 

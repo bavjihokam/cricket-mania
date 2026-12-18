@@ -7,6 +7,7 @@ import {
   adminSaveMatchAction,
   adminSavePlayingXIAction,
   adminBulkImportSquadAction,
+  adminFetchMatchSquadAction,
 } from "@/app/actions/admin";
 import {
   adminUpdateMatchDetailsAction,
@@ -17,7 +18,7 @@ import {
   adminClearPlayerPointsOverrideAction,
 } from "@/app/actions/admin-deep";
 import { useUIStore } from "@/stores/useUIStore";
-import { Plus, Loader2, Radio, Users, X, Upload, Sliders, Zap, Trash2, Lock, LockOpen } from "lucide-react";
+import { Plus, Loader2, Radio, Users, X, Upload, Sliders, Zap, Trash2, Lock, LockOpen, UserPlus } from "lucide-react";
 
 export default function AdminMatchesClient({ adminRole = "ADMIN", matches, tournaments, teams, players, playingXIs }) {
   const router = useRouter();
@@ -121,6 +122,17 @@ export default function AdminMatchesClient({ adminRole = "ADMIN", matches, tourn
         locked: !m.manualSyncLocked,
         reason,
       });
+      addToast(res.ok ? res.message : res.error, res.ok ? "success" : "error");
+      if (res.ok) router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function fetchSquad(m) {
+    setBusy(true);
+    try {
+      const res = await adminFetchMatchSquadAction({ matchId: m._id });
       addToast(res.ok ? res.message : res.error, res.ok ? "success" : "error");
       if (res.ok) router.refresh();
     } finally {
@@ -540,6 +552,17 @@ export default function AdminMatchesClient({ adminRole = "ADMIN", matches, tourn
                     >
                       <Radio className="h-3 w-3" /> Live/Comm
                     </button>
+                    {m.dataSource === "SPORTS_API" && m.externalId && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => fetchSquad(m)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-violet-50 text-violet-700 hover:bg-violet-100 px-2 py-1.5 text-[11px] font-bold"
+                        title="Try the official squad endpoint for this match (uses 1 API hit)"
+                      >
+                        <UserPlus className="h-3 w-3" /> Fetch Squad
+                      </button>
+                    )}
                     {matchPlayers.length > 0 && (
                       <button
                         onClick={() =>
